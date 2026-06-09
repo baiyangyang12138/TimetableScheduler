@@ -11,6 +11,8 @@ POPULATION_SIZE = 30
 NUMB_OF_ELITE_SCHEDULES = 2
 TOURNAMENT_SELECTION_SIZE = 8
 MUTATION_RATE = 0.05
+MAX_GENERATIONS = 100
+STAGNATION_LIMIT = 20
 VARS = {'generationNum': 0,
         'terminateGens': False}
 
@@ -27,12 +29,19 @@ class Population:
 
 class Data:
     def __init__(self):
-        self._rooms = Room.objects.all()
-        self._meetingTimes = MeetingTime.objects.all()
-        self._instructors = Instructor.objects.all()
-        self._courses = Course.objects.all()
-        self._depts = Department.objects.all()
-        self._sections = Section.objects.all()
+        self._rooms = list(Room.objects.all())
+        self._meetingTimes = list(MeetingTime.objects.all())
+        self._instructors = list(Instructor.objects.all())
+        self._courses = list(Course.objects.prefetch_related('instructors'))
+        self._courseGroups = list(CourseGroup.objects.prefetch_related('courses'))
+        self._depts = list(Department.objects.prefetch_related('courses'))
+        self._sections = list(
+            Section.objects.select_related('department').prefetch_related(
+                'department__courses__instructors'))
+        self._courseGroupByCourse = {}
+        for group in self._courseGroups:
+            for course in group.courses.all():
+                self._courseGroupByCourse.setdefault(course.course_number, group)
 
     def get_rooms(self):
         return self._rooms
@@ -52,11 +61,41 @@ class Data:
     def get_sections(self):
         return self._sections
 
+    def get_course_groups(self):
+        return self._courseGroups
+
+    def get_course_group_for_course(self, course):
+        return self._courseGroupByCourse.get(course.course_number)
+
+    def get_schedulable_courses(self, dept):
+        courses = list(dept.courses.all())
+        course_by_number = {course.course_number: course for course in courses}
+        grouped_course_numbers = set()
+        selected_courses = []
+
+        for group in self._courseGroups:
+            group_courses = [
+                course_by_number[course.course_number]
+                for course in group.courses.all()
+                if course.course_number in course_by_number
+            ]
+            if group_courses:
+                selected_courses.append(random.choice(group_courses))
+                grouped_course_numbers.update(
+                    course.course_number for course in group_courses)
+
+        selected_courses.extend([
+            course for course in courses
+            if course.course_number not in grouped_course_numbers
+        ])
+        return selected_courses
+
 
 class Class:
-    def __init__(self, dept, section, course):
+    def __init__(self, dept, section, course, course_group=None):
         self.department = dept
         self.course = course
+        self.course_group = course_group
         self.instructor = None
         self.meeting_time = None
         self.room = None
@@ -70,6 +109,9 @@ class Class:
 
     def get_course(self):
         return self.course
+
+    def get_course_group(self):
+        return self.course_group
 
     def get_instructor(self):
         return self.instructor
@@ -112,7 +154,11 @@ class Schedule:
         return self._fitness
 
     def addCourse(self, data, course, courses, dept, section):
-        newClass = Class(dept, section.section_id, course)
+        newClass = Class(
+            dept,
+            section.section_id,
+            course,
+            data.get_course_group_for_course(course))
 
         newClass.set_meetingTime(
             data.get_meetingTimes()[random.randrange(0, len(data.get_meetingTimes()))])
@@ -120,14 +166,14 @@ class Schedule:
         newClass.set_room(
             data.get_rooms()[random.randrange(0, len(data.get_rooms()))])
 
-        crs_inst = course.instructors.all()
+        crs_inst = list(course.instructors.all())
         newClass.set_instructor(
             crs_inst[random.randrange(0, len(crs_inst))])
 
         self._classes.append(newClass)
 
     def initialize(self):
-        sections = Section.objects.all()
+        sections = data.get_sections()
         for section in sections:
             dept = section.department
             n = section.num_class_in_week
@@ -135,12 +181,16 @@ class Schedule:
             if n > len(data.get_meetingTimes()):
                 n = len(data.get_meetingTimes())
 
-            courses = dept.courses.all()
+            courses = data.get_schedulable_courses(dept)
+            if not courses:
+                continue
+
             for course in courses:
                 for i in range(n // len(courses)):
                     self.addCourse(data, course, courses, dept, section)
 
-            for course in courses.order_by('?')[:(n % len(courses))]:
+            random.shuffle(courses)
+            for course in courses[:(n % len(courses))]:
                 self.addCourse(data, course, courses, dept, section)
 
         return self
@@ -171,6 +221,13 @@ class Schedule:
                 # Duplicate time in a department
                 if (classes[i].section == classes[j].section and \
                     classes[i].meeting_time == classes[j].meeting_time):
+                    self._numberOfConflicts += 1
+
+                # A student section should take only one course from a course group.
+                if (classes[i].section == classes[j].section and \
+                    classes[i].course_group and \
+                    classes[i].course_group == classes[j].course_group and \
+                    classes[i].course != classes[j].course):
                     self._numberOfConflicts += 1
 
         return 1 / (self._numberOfConflicts + 1)
@@ -233,9 +290,10 @@ def context_manager(schedule):
     context = []
     for i in range(len(classes)):
         clas = {}
-        clas['section'] = classes[i].section_id
+        clas['section'] = classes[i].section
         clas['dept'] = classes[i].department.dept_name
         clas['course'] = f'{classes[i].course.course_name} ({classes[i].course.course_number} {classes[i].course.max_numb_students})'
+        clas['course_group'] = classes[i].course_group.group_name if classes[i].course_group else 'Required course'
         clas['room'] = f'{classes[i].room.r_number} ({classes[i].room.seating_capacity})'
         clas['instructor'] = f'{classes[i].instructor.name} ({classes[i].instructor.uid})'
         clas['meeting_time'] = [
@@ -245,6 +303,56 @@ def context_manager(schedule):
         ]
         context.append(clas)
     return context
+
+
+def build_schedule_report(schedule, sections):
+    classes = schedule.getClasses()
+    total_requested = sum(section.num_class_in_week for section in sections)
+    total_scheduled = len(classes)
+    conflicts = schedule.getNumbOfConflicts()
+    completed_without_conflict = max(total_scheduled - conflicts, 0)
+    completion_rate = (
+        round((total_scheduled / total_requested) * 100, 1)
+        if total_requested else 100
+    )
+    constraint_rate = (
+        round((completed_without_conflict / total_scheduled) * 100, 1)
+        if total_scheduled else 100
+    )
+
+    section_reports = []
+    for section in sections:
+        section_classes = [
+            clas for clas in classes if clas.section == section.section_id
+        ]
+        selected_groups = {}
+        for clas in section_classes:
+            if clas.course_group:
+                selected_groups[clas.course_group.group_name] = clas.course
+
+        section_reports.append({
+            'section': section,
+            'scheduled_count': len(section_classes),
+            'completion_rate': round(
+                (len(section_classes) / section.num_class_in_week) * 100, 1)
+            if section.num_class_in_week else 100,
+            'selected_groups': selected_groups.items(),
+            'classes': sorted(
+                section_classes,
+                key=lambda clas: (clas.meeting_time.day, clas.meeting_time.time))
+        })
+
+    return {
+        'summary': {
+            'total_requested': total_requested,
+            'total_scheduled': total_scheduled,
+            'conflicts': conflicts,
+            'completion_rate': completion_rate,
+            'constraint_rate': constraint_rate,
+            'fitness': round(schedule.getFitness(), 3),
+        },
+        'sections': section_reports,
+    }
 
 
 def apiGenNum(request):
@@ -259,15 +367,19 @@ def apiterminateGens(request):
 @login_required
 def timetable(request):
     global data
+    random.seed(2)
     data = Data()
+    sections = data.get_sections()
     population = Population(POPULATION_SIZE)
     VARS['generationNum'] = 0
     VARS['terminateGens'] = False
     population.getSchedules().sort(key=lambda x: x.getFitness(), reverse=True)
     geneticAlgorithm = GeneticAlgorithm()
     schedule = population.getSchedules()[0]
+    bestFitness = schedule.getFitness()
+    stagnantGenerations = 0
 
-    while (schedule.getFitness() != 1.0) and (VARS['generationNum'] < 100):
+    while (schedule.getFitness() != 1.0) and (VARS['generationNum'] < MAX_GENERATIONS):
         if VARS['terminateGens']:
             return HttpResponse('')
 
@@ -276,6 +388,15 @@ def timetable(request):
         schedule = population.getSchedules()[0]
         VARS['generationNum'] += 1
 
+        if schedule.getFitness() > bestFitness:
+            bestFitness = schedule.getFitness()
+            stagnantGenerations = 0
+        else:
+            stagnantGenerations += 1
+
+        if stagnantGenerations >= STAGNATION_LIMIT:
+            break
+
         # for c in schedule.getClasses():
         #     print(c.course.course_name, c.meeting_time)
         print(f'\n> Generation #{VARS["generationNum"]}, Fitness: {schedule.getFitness()}')
@@ -283,7 +404,9 @@ def timetable(request):
     return render(
         request, 'timetable.html', {
             'schedule': schedule.getClasses(),
-            'sections': data.get_sections(),
+            'sections': sections,
+            'report': build_schedule_report(schedule, sections),
+            'course_groups': data.get_course_groups(),
             'times': data.get_meetingTimes(),
             'timeSlots': TIME_SLOTS,
             'weekDays': DAYS_OF_WEEK
@@ -407,6 +530,40 @@ def courseDelete(request, pk):
     if request.method == 'POST':
         crs.delete()
         return redirect('courseEdit')
+
+
+@login_required
+def courseGroupAdd(request):
+    form = CourseGroupForm(request.POST or None)
+    if request.method == 'POST':
+        if form.is_valid():
+            form.save()
+            return redirect('courseGroupAdd')
+    context = {'form': form}
+    return render(request, 'courseGroupAdd.html', context)
+
+
+@login_required
+def courseGroupEdit(request):
+    courses = defaultdict(list)
+    for group_course in CourseGroup.courses.through.objects.all():
+        group_name = CourseGroup.objects.filter(
+            id=group_course.coursegroup_id).values('group_name')[0]['group_name']
+        course_name = Course.objects.filter(
+            course_number=group_course.course_id).values(
+                'course_name')[0]['course_name']
+        courses[group_name].append(course_name)
+
+    context = {'course_groups': CourseGroup.objects.all(), 'courses': courses}
+    return render(request, 'courseGroupEdit.html', context)
+
+
+@login_required
+def courseGroupDelete(request, pk):
+    group = CourseGroup.objects.filter(pk=pk)
+    if request.method == 'POST':
+        group.delete()
+        return redirect('courseGroupEdit')
 
 
 @login_required

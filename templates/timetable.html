@@ -5,6 +5,51 @@
 
 
 <div>
+  <section class="schedule-dashboard">
+    <div class="schedule-hero">
+      <h1>Generated Timetable</h1>
+      <p>Course group, room capacity, instructor, section and time-slot constraints are evaluated before the final student timetable is shown.</p>
+    </div>
+
+    <div class="metric-grid">
+      <div class="metric-card">
+        <span>Completion Rate</span>
+        <strong>{{ report.summary.completion_rate }}%</strong>
+        <small>{{ report.summary.total_scheduled }} / {{ report.summary.total_requested }} requested classes scheduled</small>
+      </div>
+      <div class="metric-card">
+        <span>Constraint Pass Rate</span>
+        <strong>{{ report.summary.constraint_rate }}%</strong>
+        <small>{{ report.summary.conflicts }} remaining conflict(s), fitness {{ report.summary.fitness }}</small>
+      </div>
+      <div class="metric-card">
+        <span>Room Capacity Rule</span>
+        <strong>Course <= Room</strong>
+        <small>Each assigned room must have enough seats for the course maximum enrollment.</small>
+      </div>
+      <div class="metric-card">
+        <span>Course Group Rule</span>
+        <strong>One of Many</strong>
+        <small>After a student selects a course group, only one complete course from that group is required.</small>
+      </div>
+    </div>
+
+    {% if course_groups %}
+    <div class="constraint-panel">
+      <h2>Course Group Constraints</h2>
+      <div class="constraint-list">
+        {% for group in course_groups %}
+        <div>
+          <strong>{{ group.group_name }}</strong>
+          <span>{{ group.description|default:"Students complete one course in this group." }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <h2 class="secHead">Class Timetable Output</h2>
   {% for section in sections %}
   <h2 class="secHead">{{ section.section_id }} ({{ section.department }})</h2>
   <table class="timetable">
@@ -29,6 +74,51 @@
     </tbody>
   </table>
   {% endfor %}
+
+  <section class="student-output">
+    <h2 class="secHead">Student Timetable Output</h2>
+    {% for item in report.sections %}
+    <div class="student-panel">
+      <div class="student-panel-head">
+        <div>
+          <h3>{{ item.section.section_id }}</h3>
+          <p>{{ item.section.department }} · {{ item.scheduled_count }} classes · {{ item.completion_rate }}% complete</p>
+        </div>
+      </div>
+
+      {% if item.selected_groups %}
+      <div class="selected-groups">
+        {% for group, course in item.selected_groups %}
+        <span>{{ group }}: {{ course.course_name }} ({{ course.course_number }})</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <table class="editTable student-table">
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Time</th>
+            <th>Course</th>
+            <th>Instructor</th>
+            <th>Room / Capacity</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for class in item.classes %}
+          <tr>
+            <td>{{ class.meeting_time.day }}</td>
+            <td>{{ class.meeting_time.time }}</td>
+            <td>{{ class.course.course_name }} ({{ class.course.course_number }})</td>
+            <td>{{ class.instructor.name }}</td>
+            <td>{{ class.room.r_number }} / {{ class.room.seating_capacity }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endfor %}
+  </section>
 </div>
 
 {% endblock %}

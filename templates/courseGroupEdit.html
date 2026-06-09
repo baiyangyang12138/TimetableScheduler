@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block content %}
+{% load static %}
+{% load index %}
+
+
+
+<fieldset class="fieldset">
+  <div class="tablink">
+    <a href="{% url 'courseGroupAdd'%}">
+      <h1 onclick="openPage('new')" id="defaultOpen">Add Course Group</h1>
+    </a>
+    <h1 onclick="openPage('edit')" id="link_to_edit">Edit Course Groups</h1>
+  </div>
+  <div class="tabcontent" id="edit">
+    <table class="editTable">
+      <thead>
+        <tr class="table-headers">
+          <th>Group Name</th>
+          <th>Description</th>
+          <th>Courses</th>
+          <th class="empty"></th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for group in course_groups %}
+        <tr>
+          <td>{{group.group_name}}</td>
+          <td>{{group.description}}</td>
+          <td>{{courses|dictKey:group.group_name}}</td>
+          <td class="empty">
+            <form action="{% url 'deletecoursegroup' group.id %}" method="post">
+              {% csrf_token %}
+              <input type="submit" value="X" class="cross">
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</fieldset>
+
+{% endblock %}

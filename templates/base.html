@@ -6,6 +6,7 @@
 {% url 'roomAdd' as roomAdd %}
 {% url 'meetingTimeAdd' as meetingTimeAdd %}
 {% url 'courseAdd' as courseAdd %}
+{% url 'courseGroupAdd' as courseGroupAdd %}
 {% url 'departmentAdd' as departmentAdd %}
 {% url 'sectionAdd' as sectionAdd %}
 
@@ -52,6 +53,7 @@
           <li class="{% active request roomAdd %}"><a href="{{ roomAdd }}">Room</a></li>
           <li class="{% active request meetingTimeAdd %}"><a href="{{ meetingTimeAdd }}">Meeting time</a></li>
           <li class="{% active request courseAdd %}"><a href="{{ courseAdd }}">Course</a></li>
+          <li class="{% active request courseGroupAdd %}"><a href="{{ courseGroupAdd }}">Course Group</a></li>
           <li class="{% active request departmentAdd %}"><a href="{{ departmentAdd }}">Department</a></li>
           <li class="{% active request sectionAdd %}"><a href="{{ sectionAdd }}">Section</a></li>
           {% if user.is_authenticated %}

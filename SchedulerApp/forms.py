@@ -58,6 +58,16 @@ class CourseForm(ModelForm):
         ]
 
 
+class CourseGroupForm(ModelForm):
+    class Meta:
+        model = CourseGroup
+        labels = {
+            'group_name': 'Course group name',
+            'description': 'Constraint note',
+        }
+        fields = ['group_name', 'description', 'courses']
+
+
 class DepartmentForm(ModelForm):
     class Meta:
         model = Department

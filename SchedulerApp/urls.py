@@ -21,6 +21,10 @@ urlpatterns = [
     path('courseEdit/', courseEdit, name='courseEdit'),
     path('courseDelete/<str:pk>/', courseDelete, name='deletecourse'),
 
+    path('courseGroupAdd/', courseGroupAdd, name='courseGroupAdd'),
+    path('courseGroupEdit/', courseGroupEdit, name='courseGroupEdit'),
+    path('courseGroupDelete/<int:pk>/', courseGroupDelete, name='deletecoursegroup'),
+
     path('departmentAdd/', departmentAdd, name='departmentAdd'),
     path('departmentEdit/', departmentEdit, name='departmentEdit'),
     path('departmentDelete/<int:pk>/', departmentDelete, name='deletedepartment'),

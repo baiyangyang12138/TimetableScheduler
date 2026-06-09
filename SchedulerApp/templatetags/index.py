@@ -5,15 +5,15 @@ register = template.Library()
 def dictKey(d, k):
     '''Returns the given key from a dictionary.'''
 
-    return ', '.join(d[k]) or ''
+    return ', '.join(d.get(k, [])) or ''
 
 
 @register.simple_tag
 def sub(s, d, w, t):
     '''Returns the subject-teacher for a department, weekday and time period'''
     for c in s:
-        if c.department.dept_name == d and c.meeting_time.day == w and c.meeting_time.time == t:
-            return f'{c.course.course_name} ({c.instructor.name})'
+        if c.section == d and c.meeting_time.day == w and c.meeting_time.time == t:
+            return f'{c.course.course_name} ({c.instructor.name}) - {c.room.r_number}'
 
     return ''
 

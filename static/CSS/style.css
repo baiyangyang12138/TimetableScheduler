@@ -58,6 +58,9 @@ button {
 
 .logo h4 {
   color: var(--light-grey);
+  display: none;
+  font-size: 1.4rem;
+  margin: 0;
 }
 
 .navbar input[type="checkbox"],
@@ -575,6 +578,141 @@ fieldset {
 .timetable tbody tr > th:first-child {
   text-align: left;
   color: var(--green7);
+}
+
+.schedule-dashboard,
+.student-output {
+  width: 100%;
+}
+
+.schedule-hero {
+  margin: 1rem 0 2rem;
+}
+
+.schedule-hero h1 {
+  color: var(--green3);
+  font-size: 3.2rem;
+  margin-bottom: 0.8rem;
+}
+
+.schedule-hero p {
+  color: var(--dark-grey);
+  font-size: 1.5rem;
+  max-width: 90rem;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(16rem, 1fr));
+  gap: 1.6rem;
+  margin-bottom: 2.4rem;
+}
+
+.metric-card {
+  border-top: 4px solid var(--green7);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.12);
+  padding: 1.6rem;
+  background: var(--white);
+}
+
+.metric-card span,
+.metric-card small {
+  color: var(--dark-grey);
+  display: block;
+  font-size: 1.25rem;
+}
+
+.metric-card strong {
+  color: var(--green3);
+  display: block;
+  font-size: 2.4rem;
+  margin: 0.6rem 0;
+}
+
+.constraint-panel {
+  margin: 2rem 0 3rem;
+}
+
+.constraint-panel h2 {
+  color: var(--green3);
+  font-size: 2rem;
+}
+
+.constraint-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 1.2rem;
+}
+
+.constraint-list div,
+.student-panel {
+  border-left: 4px solid var(--green7);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.12);
+  padding: 1.4rem;
+  background: var(--white);
+}
+
+.constraint-list strong,
+.constraint-list span {
+  display: block;
+  font-size: 1.35rem;
+}
+
+.constraint-list span {
+  color: var(--dark-grey);
+  margin-top: 0.4rem;
+}
+
+.student-panel {
+  margin-bottom: 2rem;
+}
+
+.student-panel-head h3 {
+  color: var(--green3);
+  font-size: 2rem;
+  margin: 0;
+}
+
+.student-panel-head p {
+  color: var(--dark-grey);
+  font-size: 1.35rem;
+  margin: 0.4rem 0 0;
+}
+
+.selected-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin: 1.2rem 0;
+}
+
+.selected-groups span {
+  background: var(--lightest-grey);
+  border: 1px solid var(--lighter-grey);
+  color: var(--dark-grey);
+  font-size: 1.25rem;
+  padding: 0.6rem 0.9rem;
+}
+
+.student-table {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+@media screen and (max-width: 72rem) {
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(16rem, 1fr));
+  }
+}
+
+@media screen and (max-width: 40rem) {
+  .metric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .schedule-hero h1 {
+    font-size: 2.4rem;
+  }
 }
 
 .empty form {

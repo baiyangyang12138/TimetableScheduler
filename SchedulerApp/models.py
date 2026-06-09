@@ -52,7 +52,7 @@ class MeetingTime(models.Model):
     pid = models.CharField(max_length=4, primary_key=True)
     time = models.CharField(max_length=50,
                             choices=TIME_SLOTS,
-                            default='11:30 - 12:30')
+                            default='11:00 - 12:00')
     day = models.CharField(max_length=15, choices=DAYS_OF_WEEK)
 
     def __str__(self):
@@ -67,6 +67,15 @@ class Course(models.Model):
 
     def __str__(self):
         return f'{self.course_number} {self.course_name}'
+
+
+class CourseGroup(models.Model):
+    group_name = models.CharField(max_length=50)
+    description = models.CharField(max_length=120, blank=True)
+    courses = models.ManyToManyField(Course)
+
+    def __str__(self):
+        return self.group_name
 
 
 class Department(models.Model):
